@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>年収、いくら残る？</title>
+<meta name="claude:search" content="年収を入れると税金と社会保険料を自動計算し、生活費を一つずつ引いていく様子をアニメーションで再生する手取りシミュレーター。がま口のキャラクターと減っていくお金のメーターで、1年で残るお金か赤字かを最後に発表する。生活費の項目は自由に追加・編集でき、内訳表も表示される。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&family=Noto+Sans+JP:wght@400;700&display=swap">
+<style>
+/* VOICE: 明るいバラエティ番組。でも数字は正確に。
+   IDEA: 給料袋の中身が、ステージの上で一枚ずつ抜かれていくショー。
+   PICTURE: がま口キャラ＋大きな残高カウンター＋削れていくお金メーター＋項目カード。
+   COLOUR and TYPE: トマトレッドのステージ、白いカード、黄色のお金。M PLUS Rounded 1c 800 と Noto Sans JP。
+   LAYOUT: 上にステージと操作、下に入力（収入・家族｜生活費）、最後に内訳表。 */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#141010);--ink:light-dark(#1d1714,#f3ece6);--sub:light-dark(#6b5f58,#b9aca3);
+--stage:light-dark(#e5432d,#6e1a10);--stage2:light-dark(#c8321f,#521208);--card:light-dark(#ffffff,#231b18);
+--gold:#ffd23f;--minus:light-dark(#c1271a,#ff7a66);--plus:light-dark(#1f63c4,#7fb2ff);--line:light-dark(#e9e2dc,#3a302c);--field:light-dark(#f6f3f0,#1d1715)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,.num,.r{font-family:"M PLUS Rounded 1c","Noto Sans JP",sans-serif}
+.stageband{background:radial-gradient(circle at 50% 40%,var(--stage) 0,var(--stage2) 75%);color:#fff}
+h1{font-size:clamp(28px,4.6vw,46px);line-height:1.1;margin:0 0 4px;font-weight:800;text-wrap:balance}
+.lead{margin:0 0 18px;opacity:.88}
+.stage{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:clamp(14px,3vw,34px);align-items:center;background:rgba(0,0,0,.16);border-radius:22px;padding:clamp(16px,3vw,30px)}
+.mascot svg{width:100%;height:auto;display:block;filter:drop-shadow(0 10px 0 rgba(0,0,0,.18))}
+.cap{font-size:14px;opacity:.85}
+.num{font-weight:800;font-size:clamp(40px,8vw,76px);line-height:1;letter-spacing:-.01em;white-space:nowrap}
+.num small{font-size:.42em;margin-left:4px}
+.meter{position:relative;height:30px;border-radius:15px;background:rgba(0,0,0,.28);margin:14px 0 18px;overflow:visible}
+.fill{position:absolute;left:0;top:0;bottom:0;border-radius:15px;background:linear-gradient(#ffe27a,var(--gold));box-shadow:inset 0 -4px 0 rgba(0,0,0,.12);transition:width .8s cubic-bezier(.3,.7,.3,1)}
+.chip{position:absolute;top:0;height:30px;border-radius:8px;background:#fff;animation:fall .9s ease-in forwards}
+.chip.p{background:#9cc4ff;animation:rise .9s ease-out forwards}
+@keyframes fall{to{transform:translateY(46px) rotate(8deg);opacity:0}}
+@keyframes rise{from{transform:translateY(-40px);opacity:0}to{transform:none;opacity:1}}
+.card{background:var(--card);color:var(--ink);border-radius:18px;padding:14px 18px;min-height:112px;box-shadow:0 8px 0 rgba(0,0,0,.18)}
+.card.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.86) translateY(10px);opacity:0}}
+.pill{display:inline-flex;gap:10px;align-items:baseline;flex-wrap:wrap;background:var(--field);border-radius:999px;padding:4px 14px;font-weight:700}
+.pill b{font-family:"M PLUS Rounded 1c",sans-serif;font-size:20px;white-space:nowrap}
+.m{color:var(--minus)}.p{color:var(--plus)}
+.say{margin:8px 2px 0;font-size:17px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}
+button,select,input{font:inherit}
+.btn{min-height:46px;padding:0 20px;border-radius:999px;border:0;background:#fff;color:#1d1714;font-weight:700;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+.btn.main{background:var(--gold);font-size:18px;padding:0 28px}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.2)}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.speed{display:flex;gap:4px;background:rgba(0,0,0,.2);border-radius:999px;padding:4px}
+.speed button{min-height:38px;min-width:48px;border:0;border-radius:999px;background:transparent;color:#fff;font-weight:700;cursor:pointer}
+.speed button[aria-pressed=true]{background:#fff;color:#1d1714}
+.prog{font-size:14px;opacity:.85;margin-left:auto}
+.final .r{font-size:clamp(34px,6vw,58px);font-weight:800;line-height:1.1;white-space:nowrap}
+h2{font-size:clamp(22px,3vw,30px);margin:0 0 6px;line-height:1.2}
+.note{color:var(--sub);font-size:14px;margin:0 0 16px}
+.grid2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(18px,3vw,40px)}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 9.5em;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.f label{font-weight:700}.f label span{display:block;font-weight:400;font-size:13px;color:var(--sub)}
+.u{position:relative}.u input{width:100%;padding-right:2.6em}.u::after{content:attr(data-u);position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--sub);font-size:14px;pointer-events:none}
+input,select{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);padding:0 10px;text-align:right}
+input.t{text-align:left}
+.it{display:grid;grid-template-columns:minmax(0,1fr) 7.5em 4.6em 44px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.x{min-height:44px;border:0;background:transparent;color:var(--sub);font-size:20px;cursor:pointer;border-radius:10px}
+.x:hover{background:var(--field);color:var(--minus)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.btn2{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--field);color:var(--ink);font-weight:700;cursor:pointer}
+.tot{margin-left:auto;font-weight:700;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--sub);font-weight:700}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--minus)}.bar i.p{background:var(--plus)}
+tr.sum td{font-weight:800;background:var(--field)}
+details{margin-top:18px;color:var(--sub);font-size:14px}summary{cursor:pointer;font-weight:700;color:var(--ink);min-height:44px;display:flex;align-items:center}
+.pbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}.pbar button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--field);color:var(--ink);font-weight:700;cursor:pointer}.pbar button[aria-pressed=true]{background:var(--stage);border-color:var(--stage);color:#fff}
+.rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 16px;margin:8px 0}
+.rates label{display:grid;gap:4px}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stage{grid-template-columns:minmax(0,1fr)}.mascot{width:130px;margin:0 auto}.prog{margin-left:0;width:100%}
+.it{grid-template-columns:minmax(0,1fr) 6.6em 4.4em 40px}.col3{display:none}}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}.chip,.card.pop{animation:none}}
+</style>
+</head>
+<body>
+<section class="band stageband"><div class="wrap">
+  <h1>年収から、1年でいくら残る？</h1>
+  <p class="lead" id="lead">税金と社会保険料を自動で計算して、生活費を順番に引いていきます。</p>
+  <div class="stage">
+    <div class="mascot"><svg id="gama" viewBox="0 0 200 190" role="img" aria-label="がま口のキャラクター">
+      <circle cx="78" cy="28" r="14" fill="#c9a227"/><circle cx="122" cy="28" r="14" fill="#c9a227"/>
+      <circle cx="74" cy="24" r="5" fill="#fff3b0"/><circle cx="118" cy="24" r="5" fill="#fff3b0"/>
+      <path d="M30 70 Q100 34 170 70 L180 150 Q100 192 20 150 Z" fill="#ffd23f"/>
+      <path d="M30 70 Q100 34 170 70" stroke="#b78d14" stroke-width="10" fill="none" stroke-linecap="round"/>
+      <path d="M26 132 Q100 170 174 132 L180 150 Q100 192 20 150 Z" fill="#e8b726"/>
+      <ellipse cx="74" cy="102" rx="9" ry="12" fill="#2a1c12"/><ellipse cx="126" cy="102" rx="9" ry="12" fill="#2a1c12"/>
+      <circle cx="77" cy="98" r="3" fill="#fff"/><circle cx="129" cy="98" r="3" fill="#fff"/>
+      <ellipse cx="56" cy="122" rx="9" ry="5" fill="#ff9a7a" opacity=".7"/><ellipse cx="144" cy="122" rx="9" ry="5" fill="#ff9a7a" opacity=".7"/>
+      <path id="mouth" d="M84 124 Q100 140 116 124" stroke="#2a1c12" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path id="sweat" d="M160 84 q8 12 0 18 q-8 -6 0 -18z" fill="#9cd3ff" opacity="0"/>
+    </svg></div>
+    <div>
+      <div class="cap" id="capt">年収（額面）</div>
+      <div class="num" id="cnt">0<small>万円</small></div>
+      <div class="meter" id="meter"><div class="fill" id="fill" style="width:100%"></div></div>
+      <div class="card" id="card"><span class="pill"><span>スタート</span></span><p class="say">「再生」を押すと、年収から順番にお金が引かれていきます。</p></div>
+    </div>
+  </div>
+  <div class="ctl">
+    <button class="btn main" id="play">▶ 再生</button>
+    <button class="btn" id="skip">結果だけ見る</button>
+    <div class="speed" role="group" aria-label="再生速度"><button data-s="1" aria-pressed="true">1倍</button><button data-s="2" aria-pressed="false">2倍</button><button data-s="4" aria-pressed="false">4倍</button></div>
+    <span class="prog" id="prog"></span>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap grid2">
+  <div>
+    <div id="pbar"></div>
+    <h2>収入と家族</h2>
+    <p class="note">金額は万円で入力します（全角数字でもOK）。入力内容はこのブラウザに保存されます。</p>
+    <div id="form"></div>
+  </div>
+  <div>
+    <h2>生活費</h2>
+    <p class="note">最初は年収700万円・4人家族の一般的な家計を入れてあります。自分の数字に書き換えてください。上から順に再生されます。</p>
+    <div id="items"></div>
+    <div class="row"><button class="btn2" id="add">＋ 項目を追加</button><button class="btn2" id="reset">最初の数字に戻す</button><span class="tot" id="tot"></span></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>内訳</h2>
+  <p class="note" id="sumline"></p>
+  <div class="scroll"><table><thead><tr><th>項目</th><th class="n" style="text-align:right">金額</th><th class="n" style="text-align:right">残り</th><th class="col3" style="width:30%">年収に対する割合</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <details><summary>計算の前提と料率</summary>
+    <p>会社員の給与として、2026年の制度でざっくり計算しています（目安です）。給与所得控除は最低65万円、所得税の基礎控除は所得に応じて58〜95万円、住民税は所得割10%＋均等割5,000円。厚生年金は標準報酬の上限を考えて年1,080万円までに料率をかけています。介護保険は40〜64歳だけ。配偶者の年収は、パートでも正社員でも同じ欄に入れます。130万円以上なら社会保険に入る想定で、税金と保険料を引いた手取りを家計に足します（年齢はあなたと同じとして計算）。配偶者控除は配偶者の年収が約201万円を超えると0になります。児童手当は高校生まで月1万円で計算（3歳未満・第3子の上乗せは含みません）。副業・農業は「お金の増減」を家計に足し、「税金上の所得」（減価償却など現金が出ない経費を引いた額。空欄なら同じ）で税金を計算します。DC・iDeCoの自分の掛金は全額が所得から引かれます。</p>
+    <div class="rates" id="rates"></div>
+  </details>
+</div></section>
+
+<script>
+{
+const KEY='tedori-show-v4';
+const SAMPLE=[
+ ['住居費（家賃・ローン）',9,'m','毎月いちばん大きい固定費。'],
+ ['住宅リフォーム積立',2,'m','外壁・屋根・水まわりは10〜15年ごとにまとまった出費が来ます。月2万円なら10年で240万円。'],
+ ['食費',10,'m','育ち盛りがいると、あっという間にふくらみます。'],
+ ['水道光熱費',2.5,'m','夏と冬にぐっと上がります。'],
+ ['通信費（スマホ・ネット）',2,'m','格安プランにすると一気に下がる項目。'],
+ ['教育費（学費・塾・習い事）',4,'m','子どもの年齢でいちばん変わるところ。'],
+ ['車（ローン・ガソリン・車検・保険）',3.5,'m','地方では必需品。2台あるとさらに倍。'],
+ ['生命保険・医療保険',1.5,'m','入りすぎていないか、年に1回は見直しを。'],
+ ['日用品',1.2,'m','一つひとつは小さくても、積もると大きい。'],
+ ['こづかい（夫婦）',4.5,'m','がんばる自分へのお給料。'],
+ ['医療・健診',10,'y','体のメンテナンス代。先延ばしにすると高くつきます。'],
+ ['旅行・レジャー',25,'y','家族の思い出代。削りすぎると続きません。'],
+ ['交際費・冠婚葬祭',10,'y','忘れたころにやってくる出費。'],
+ ['家電・家具の買い替え',12,'y','壊れるのはいつも突然。年割りで用意しておく。']
+].map(a=>({n:a[0],a:a[1],p:a[2],c:a[3]}));
+const DEF={inc:700,age:45,sp:100,k1:1,k2:1,k3:0,k4:0,dc:0,biz:0,bizTax:'',items:SAMPLE,r:{kp:4.95,kaigo:0.8,shien:0.115,nk:9.15,ky:0.5}};
+const PRESETS=null;/*PRESETS*/
+let pc=null;if(PRESETS){try{pc=localStorage.getItem(KEY+'-cur')}catch(e){}if(!PRESETS.some(p=>p.id===pc))pc=PRESETS[0].id}
+const base=()=>PRESETS?PRESETS.find(p=>p.id===pc).d:{};
+const skey=()=>KEY+(pc?'-'+pc:'');
+const fresh=()=>{const b=base();const o=Object.assign({},DEF,b);o.r=Object.assign({},DEF.r,b.r||{});o.items=(b.items||SAMPLE).map(x=>({...x}));return o};
+let st;
+function load(){let sv;try{sv=JSON.parse(localStorage.getItem(skey()))}catch(e){}st=fresh();if(sv){Object.assign(st,sv);st.r=Object.assign({},DEF.r,base().r||{},sv.r||{})}}
+load();
+const save=()=>{try{localStorage.setItem(skey(),JSON.stringify(st));if(pc)localStorage.setItem(KEY+'-cur',pc)}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toNum=v=>{v=String(v).replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[．。]/g,'.').replace(/[－ー−‐]/g,'-').replace(/[,，\s万円]/g,'');const n=parseFloat(v);return isFinite(n)?n:0};
+const f1=v=>(Math.round(v*10)/10).toLocaleString('ja-JP',{minimumFractionDigits:1,maximumFractionDigits:1});
+const $=s=>document.querySelector(s);
+
+/* ---- 税・社会保険（単位：万円） ---- */
+const kyuyo=g=>Math.max(0,g-(g<=190?65:g<=360?g*.3+8:g<=660?g*.2+44:g<=850?g*.1+110:195));
+const basIT=T=>T<=132?95:T<=336?88:T<=489?68:T<=655?63:T<=2350?58:T<=2400?48:T<=2450?32:T<=2500?16:0;
+const basRT=T=>T<=2400?43:T<=2450?29:T<=2500?15:0;
+const itax=x=>{x=Math.floor(Math.max(0,x)*10)/10;const B=[[195,.05,0],[330,.1,9.75],[695,.2,42.75],[900,.23,63.6],[1800,.33,153.6],[4000,.4,279.6],[1e9,.45,479.6]];const b=B.find(b=>x<=b[0]);return Math.max(0,x*b[1]-b[2])*1.021};
+const rtax=(x,T)=>T<=45?0:Math.max(0,x)*.1+.5-(x>0?.25:0);
+function social(g,age,r){const kp=g*(r.kp+(age>=40&&age<65?r.kaigo:0)+r.shien)/100,nk=age<70?Math.min(g,1080)*r.nk/100:0,ky=g*r.ky/100;return{kp,nk,ky,all:kp+nk+ky}}
+function spouseDed(T,s){let it,rt;if(s<=58){it=38;rt=33}else if(s<=133){const t=[[95,38,33],[100,36,33],[105,31,31],[110,26,26],[115,21,21],[120,16,16],[125,11,11],[130,6,6],[133,3,3]].find(t=>s<=t[0]);it=t[1];rt=t[2]}else{it=rt=0}
+ const k=T<=900?1:T<=950?2/3:T<=1000?1/3:0;return{it:it*k,rt:rt*k}}
+function person(g,age,r,biz,ded){const so=g>0?social(g,age,r):{kp:0,nk:0,ky:0,all:0};const T=Math.max(0,kyuyo(g)+biz);
+ const sd=ded?ded(T):{it:0,rt:0};const it=itax(T-so.all-basIT(T)-sd.it);const rt=rtax(T-so.all-basRT(T)-sd.rt,T);return{so,it,rt,T}}
+function calc(){const s=st,g=s.inc;
+ const sp=s.sp>0?(()=>{const r=s.sp>=130?s.r:{kp:0,kaigo:0,shien:0,nk:0,ky:0};const p=person(s.sp,s.age,r,0,null);return s.sp-p.so.all-p.it-p.rt})():0;
+ const spT=kyuyo(s.sp);
+ const ded=T=>{const d=s.sp>0||true?spouseDed(T,spT):{it:0,rt:0};return{it:d.it+s.k2*38+s.k3*63+s.k4*38+s.dc,rt:d.rt+s.k2*33+s.k3*45+s.k4*33+s.dc}};
+ const bt=s.bizTax===''?s.biz:s.bizTax;const me=person(g,s.age,s.r,bt,ded);
+ const steps=[];
+ steps.push({n:'厚生年金',v:-me.so.nk,c:'将来の年金のため。天引きのなかでいちばん大きいのがここ。',k:'tax'});
+ steps.push({n:s.age>=40&&s.age<65?'健康保険・介護保険':'健康保険',v:-me.so.kp,c:s.age>=40&&s.age<65?'病院が3割負担で済むのはこのおかげ。40歳からは介護保険も上乗せ。':'病院が3割負担で済むのはこのおかげ。',k:'tax'});
+ steps.push({n:'雇用保険',v:-me.so.ky,c:'失業や育休のときのための保険。ここは小さめ。',k:'tax'});
+ if(s.dc)steps.push({n:'DC・iDeCoの掛金',v:-s.dc,c:'自分の老後資金への積立。この分は税金がかからないので、所得税と住民税が少し安くなります。',k:'save'});
+ steps.push({n:'所得税',v:-me.it,c:'稼ぐほど税率が上がる「累進課税」。国に納めます。',k:'tax'});
+ steps.push({n:'住民税',v:-me.rt,c:'住んでいる市と県へ。所得のおよそ10%。',k:'tax'});
+ steps.push({n:'ここまでが手取り',v:0,c:'ここからが、家族で自由に使えるお金です。',k:'mile'});
+ if(s.sp>0)steps.push({n:'配偶者の手取り',v:sp,c:s.sp>=130?`共働きの稼ぎ。年収${f1(s.sp)}万円から税金と保険料を引いた分を足しています。`:'パートの稼ぎも、家計の大事な柱。',k:'plus'});
+ const kids=(s.k1+s.k2)*12;if(kids>0)steps.push({n:'児童手当',v:kids,c:'高校生まで1人月1万円。地味にありがたい。',k:'plus'});
+ if(s.biz)steps.push({n:s.biz>0?'副業・農業の利益':'副業・農業の赤字',v:s.biz,c:bt!==s.biz?`手元のお金は${s.biz<0?'−':'＋'}${f1(Math.abs(s.biz))}万円。帳簿上は${bt<0?'−':'＋'}${f1(Math.abs(bt))}万円なので、その分、上の税金が${bt<s.biz?'安く':'高く'}なっています。`:s.biz>0?'本業以外の稼ぎ。税金はこの分も上で計算済み。':'赤字の分、上の税金は少なくなっています。',k:s.biz>0?'plus':'tax'});
+ s.items.forEach(it=>{const y=it.p==='m'?it.a*12:it.a;if(it.n||y)steps.push({n:it.n||'（名前なし）',v:-y,c:it.c||(it.p==='m'?`月${f1(it.a)}万円、1年だと${f1(y)}万円。`:'1年分をまとめて引きます。'),k:'life'})});
+ return{g,steps,me,tx:me.so.all+me.it+me.rt,net:g-me.so.all-me.it-me.rt-s.dc}}
+
+/* ---- 入力フォーム ---- */
+const FIELDS=[['inc','あなたの年収（額面）','税金や保険料が引かれる前','万円'],['age','あなたの年齢','40〜64歳は介護保険がかかります','歳'],['sp','配偶者の年収（額面）','パートでも正社員でもここへ。いなければ0','万円'],
+ ['k1','中学生以下の子ども','児童手当の対象','人'],['k2','高校生（16〜18歳）','扶養控除＋児童手当','人'],['k3','大学生（19〜22歳）','特定扶養控除','人'],['k4','そのほかの扶養家族','23歳以上の子や親など','人'],['dc','DC・iDeCoの自分の掛金（年額）','税金が安くなる老後の積立。なければ0','万円'],['biz','副業・農業のお金の増減','1年で手元に残るお金。赤字はマイナス','万円'],['bizTax','副業・農業の税金上の所得','減価償却など現金が出ない経費も引いた額。空欄なら上と同じ','万円']];
+function drawForm(){$('#form').innerHTML=FIELDS.map(([k,l,h,u])=>`<div class="f"><label for="f_${k}">${l}<span>${h}</span></label><div class="u" data-u="${u}"><input id="f_${k}" data-k="${k}" inputmode="decimal" value="${esc(st[k])}"></div></div>`).join('');
+$('#rates').innerHTML=RATES.map(([k,l])=>`<label>${l}<input data-r="${k}" inputmode="decimal" value="${esc(st.r[k])}"></label>`).join('')}
+$('#form').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;st[k]=k==='bizTax'&&e.target.value.trim()===''?'':toNum(e.target.value);changed()});
+const RATES=[['kp','健康保険（本人負担 %）'],['kaigo','介護保険（本人負担 %）'],['shien','子ども・子育て支援金（%）'],['nk','厚生年金（本人負担 %）'],['ky','雇用保険（本人負担 %）']];
+$('#rates').addEventListener('input',e=>{const k=e.target.dataset.r;if(!k)return;st.r[k]=toNum(e.target.value);changed()});
+function drawItems(){
+ $('#items').innerHTML=st.items.map((it,i)=>`<div class="it" data-i="${i}"><input class="t" data-f="n" aria-label="項目名" value="${esc(it.n)}"><div class="u" data-u="万円"><input data-f="a" inputmode="decimal" aria-label="金額" value="${esc(it.a)}"></div><select data-f="p" aria-label="月か年か"><option value="m"${it.p==='m'?' selected':''}>月</option><option value="y"${it.p==='y'?' selected':''}>年</option></select><button class="x" data-del="${i}" aria-label="${esc(it.n)}を削除">✕</button></div>`).join('');totals()}
+$('#items').addEventListener('input',e=>{const row=e.target.closest('.it');if(!row)return;const it=st.items[row.dataset.i],f=e.target.dataset.f;it[f]=f==='a'?toNum(e.target.value):e.target.value;if(f==='n'||f==='a'||f==='p')it.c=f==='n'?'':it.c;changed()});
+$('#items').addEventListener('change',e=>{if(e.target.dataset.f==='p'){changed()}});
+$('#items').addEventListener('click',e=>{const d=e.target.dataset.del;if(d===undefined)return;st.items.splice(+d,1);drawItems();changed()});
+$('#add').onclick=()=>{st.items.push({n:'',a:0,p:'m',c:''});drawItems();changed();const ins=document.querySelectorAll('#items .it:last-child input');ins[0]&&ins[0].focus()};
+let armed=0;$('#reset').onclick=e=>{if(!armed){armed=1;e.target.textContent='もう一度押すと戻ります';setTimeout(()=>{armed=0;e.target.textContent='最初の数字に戻す'},3000);return}
+ armed=0;e.target.textContent='最初の数字に戻す';st=fresh();drawForm();drawItems();changed()};
+function totals(){const y=st.items.reduce((a,it)=>a+(it.p==='m'?it.a*12:it.a),0);$('#tot').textContent=`生活費 合計 年${f1(y)}万円（月${f1(y/12)}万円）`}
+
+/* ---- 内訳表 ---- */
+let R;
+function table(){R=calc();let bal=R.g;const rows=[`<tr><td>年収（額面）</td><td class="n">${f1(R.g)}</td><td class="n">${f1(bal)}</td><td class="col3"><div class="bar"><i class="p" style="width:100%"></i></div></td></tr>`];
+ R.steps.forEach(s=>{if(s.k==='mile'){rows.push(`<tr class="sum"><td>手取り（本人）</td><td class="n"></td><td class="n">${f1(bal)}</td><td class="col3"></td></tr>`);return}
+  bal+=s.v;const w=Math.min(100,Math.abs(s.v)/Math.max(R.g,1)*100);
+  rows.push(`<tr><td>${esc(s.n)}</td><td class="n ${s.v<0?'m':'p'}">${s.v<0?'−':'＋'}${f1(Math.abs(s.v))}</td><td class="n">${f1(bal)}</td><td class="col3"><div class="bar"><i class="${s.v<0?'':'p'}" style="width:${w}%"></i></div></td></tr>`)});
+ rows.push(`<tr class="sum"><td>${bal>=0?'1年で残るお金':'1年の赤字'}</td><td class="n"></td><td class="n ${bal>=0?'p':'m'}">${bal>=0?'＋':'−'}${f1(Math.abs(bal))}</td><td class="col3"></td></tr>`);
+ $('#tb').innerHTML=rows.join('');R.end=bal;
+ const tx=R.tx;$('#sumline').textContent=`税金と社会保険料で年${f1(tx)}万円（年収の${Math.round(tx/Math.max(R.g,1)*100)}%）。本人の手取りは年${f1(R.net)}万円${st.dc?`（DCの掛金${f1(st.dc)}万円を引いた後）`:''}、月にならすと約${f1(R.net/12)}万円です。`}
+
+/* ---- 再生 ---- */
+const cnt=$('#cnt'),fill=$('#fill'),meter=$('#meter'),card=$('#card'),capt=$('#capt'),mouth=$('#mouth'),sweat=$('#sweat');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cur=0,idx=-1,timer=0,raf=0,speed=1,playing=false,bal=0;
+const setNum=v=>{cnt.innerHTML=`${v<0?'−':''}${f1(Math.abs(v))}<small>万円</small>`};
+function tween(a,b,ms){cancelAnimationFrame(raf);if(RM||ms<=0){setNum(b);cur=b;return}const t0=performance.now();const step=t=>{const k=Math.min(1,(t-t0)/ms),e=1-(1-k)**3;cur=a+(b-a)*e;setNum(cur);if(k<1)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step)}
+function mood(r){const m=r>.45?'M84 124 Q100 140 116 124':r>.15?'M86 128 L114 128':'M84 134 Q100 120 116 134';mouth.setAttribute('d',m);sweat.setAttribute('opacity',r<=.15?1:0)}
+function setFill(v){const p=Math.max(0,Math.min(100,v/Math.max(R.top,1)*100));fill.style.width=p+'%';return p}
+function chip(fromP,toP,plus){if(RM)return;const c=document.createElement('div');c.className='chip'+(plus?' p':'');const l=Math.min(fromP,toP);c.style.left=l+'%';c.style.width=Math.max(.6,Math.abs(fromP-toP))+'%';meter.appendChild(c);setTimeout(()=>c.remove(),950)}
+function showCard(html){card.innerHTML=html;card.classList.remove('pop');void card.offsetWidth;card.classList.add('pop')}
+function reset(){clearTimeout(timer);cancelAnimationFrame(raf);playing=false;idx=-1;bal=R.g;R.top=R.g+R.steps.filter(s=>s.v>0).reduce((a,s)=>a+s.v,0);
+ setNum(R.g);cur=R.g;setFill(R.g);capt.textContent='年収（額面）';mood(1);$('#play').textContent='▶ 再生';
+ showCard(`<span class="pill"><span>スタート</span></span><p class="say">年収${f1(R.g)}万円。ここから税金と生活費を順番に引いていきます。</p>`);$('#prog').textContent=`全${R.steps.length}項目`}
+function step(){idx++;if(idx>=R.steps.length){final();return}
+ const s=R.steps[idx];$('#prog').textContent=`${idx+1} / ${R.steps.length}`;
+ if(s.k==='mile'){capt.textContent='手取り';showCard(`<span class="pill"><span>本人の手取り</span><b>${f1(bal)}万円</b></span><p class="say">${esc(s.c)} 月にならすと約${f1(bal/12)}万円。</p>`)}
+ else{const a=bal,p0=setFill(a);bal+=s.v;const p1=setFill(bal);chip(p0,p1,s.v>0);tween(a,bal,850/speed);capt.textContent=s.k==='save'?'積立のあと':s.k==='tax'?'天引きのあと':s.k==='plus'?'家計に入るお金':'生活費を払ったあと';
+  showCard(`<span class="pill"><span>${esc(s.n)}</span><b class="${s.v<0?'m':'p'}">${s.v<0?'−':'＋'}${f1(Math.abs(s.v))}万円</b></span><p class="say">${esc(s.c)}</p>`);mood(bal/Math.max(R.top,1))}
+ timer=setTimeout(step,(s.k==='mile'?2200:1900)/speed)}
+function final(){playing=false;$('#play').textContent='↺ もう一度';const e=R.end;setNum(e);setFill(Math.max(0,e));capt.textContent='1年で残ったお金';mood(e>0?Math.max(.5,e/R.top):0);$('#prog').textContent='おしまい';
+ const big=e>=0?`<div class="r p">＋${f1(e)}万円</div><p class="say">${e<1?'ほぼトントン。貯金はほとんどできません。':`月にすると約${f1(e/12)}万円を、貯金や投資に回せます。`}</p>`:`<div class="r m">−${f1(-e)}万円の赤字</div><p class="say">月に約${f1(-e/12)}万円、どこかを見直す必要があります。大きい項目から見てみましょう。</p>`;
+ showCard(`<div class="final"><span class="pill"><span>結果発表</span></span>${big}</div>`)}
+$('#play').onclick=()=>{if(playing){clearTimeout(timer);playing=false;$('#play').textContent='▶ 続きから';return}
+ if(idx>=R.steps.length||idx===-1&&cur!==R.g)reset();if(idx>=R.steps.length-1&&$('#prog').textContent==='おしまい')reset();
+ playing=true;$('#play').textContent='⏸ 一時停止';step()};
+$('#skip').onclick=()=>{clearTimeout(timer);cancelAnimationFrame(raf);idx=R.steps.length;final()};
+document.querySelectorAll('.speed button').forEach(b=>b.onclick=()=>{speed=+b.dataset.s;document.querySelectorAll('.speed button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+let deb;function changed(){save();totals();table();clearTimeout(deb);deb=setTimeout(reset,250)}
+function drawP(){if(!PRESETS)return;const p=PRESETS.find(p=>p.id===pc);$('#pbar').innerHTML=`<div class="pbar" role="group" aria-label="年を選ぶ">${PRESETS.map(p=>`<button data-p="${p.id}" aria-pressed="${p.id===pc}">${esc(p.label)}</button>`).join('')}</div>`;$('#lead').textContent=p.note}
+$('#pbar').addEventListener('click',e=>{const id=e.target.dataset.p;if(!id||id===pc)return;save();pc=id;load();save();drawP();drawForm();drawItems();changed()});
+drawP();drawForm();drawItems();table();reset();
+}
+</script>
+</body>
+</html>
