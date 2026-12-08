@@ -253,7 +253,7 @@ function step(){idx++;if(idx>=R.steps.length){final();return}
  else{const a=bal,p0=setFill(a);bal+=s.v;const p1=setFill(bal);chip(p0,p1,s.v>0);tween(a,bal,850/speed);capt.textContent=s.k==='save'?'積立のあと':s.k==='tax'?'天引きのあと':s.k==='plus'?'家計に入るお金':'生活費を払ったあと';
   showCard(`<span class="pill"><span>${esc(s.n)}</span><b class="${s.v<0?'m':'p'}">${s.v<0?'−':'＋'}${f1(Math.abs(s.v))}万円</b></span><p class="say">${esc(s.c)}</p>`);mood(bal/Math.max(R.top,1))}
  timer=setTimeout(step,(s.k==='mile'?2200:1900)/speed)}
-function final(){playing=false;$('#play').textContent='↺ もう一度';const e=R.end;setNum(e);setFill(Math.max(0,e));capt.textContent='1年で残ったお金';mood(e>0?Math.max(.5,e/R.top):0);$('#prog').textContent='おしまい';
+function final(){playing=false;$('#play').textContent='↺ もう一度';const e=R.end;setNum(e);setFill(Math.max(0,e));capt.textContent=e>=0?'1年で残ったお金':'1年の赤字';mood(e>0?Math.max(.5,e/R.top):0);$('#prog').textContent='おしまい';
  const big=e>=0?`<div class="r p">＋${f1(e)}万円</div><p class="say">${e<1?'ほぼトントン。貯金はほとんどできません。':`月にすると約${f1(e/12)}万円を、貯金や投資に回せます。`}</p>`:`<div class="r m">−${f1(-e)}万円の赤字</div><p class="say">月に約${f1(-e/12)}万円、どこかを見直す必要があります。大きい項目から見てみましょう。</p>`;
  showCard(`<div class="final"><span class="pill"><span>結果発表</span></span>${big}</div>`)}
 $('#play').onclick=()=>{if(playing){clearTimeout(timer);playing=false;$('#play').textContent='▶ 続きから';return}
